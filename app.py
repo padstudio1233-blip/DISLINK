@@ -7,24 +7,42 @@ from urllib.parse import urlencode, urlparse
 import requests
 from dotenv import load_dotenv
 from flask import (
-    Flask, render_template, redirect, request,
-    session, url_for
+    Flask,
+    render_template,
+    redirect,
+    request,
+    session,
+    url_for
 )
 
-load_dotenv()
+# -------------------------
+# 기본 설정
+# -------------------------
 
-app = Flask(__name__)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+load_dotenv(os.path.join(BASE_DIR, ".env"))
+
+app = Flask(
+    __name__,
+    template_folder=os.path.join(BASE_DIR, "templates"),
+    static_folder=os.path.join(BASE_DIR, "static"),
+    static_url_path="/static"
+)
+
 app.secret_key = os.getenv("FLASK_SECRET_KEY")
 
 CLIENT_ID = os.getenv("DISCORD_CLIENT_ID")
 CLIENT_SECRET = os.getenv("DISCORD_CLIENT_SECRET")
+
 REDIRECT_URI = os.getenv(
     "DISCORD_REDIRECT_URI",
     "http://127.0.0.1:5000/callback"
 )
 
 DISCORD_API = "https://discord.com/api/v10"
-DB_PATH = "dislink.db"
+
+DB_PATH = os.path.join(BASE_DIR, "dislink.db")
 
 OAUTH_TOKENS = {}
 
@@ -92,7 +110,9 @@ def get_discord_guilds():
 
     response = requests.get(
         f"{DISCORD_API}/users/@me/guilds",
-        headers={"Authorization": f"Bearer {token}"},
+        headers={
+            "Authorization": f"Bearer {token}"
+        },
         timeout=15
     )
 
@@ -132,6 +152,7 @@ def valid_discord_invite(value):
                 or parsed.path.startswith("/invite/")
             )
         )
+
     except ValueError:
         return False
 
@@ -171,6 +192,7 @@ def servers():
                 f"%{keyword}%",
                 f"%{keyword}%"
             )).fetchall()
+
         else:
             results = db.execute("""
                 SELECT * FROM servers
@@ -197,6 +219,7 @@ def register():
 
     try:
         guilds = get_discord_guilds()
+
     except requests.RequestException:
         guilds = None
 
@@ -237,8 +260,14 @@ def register():
             )
 
         allowed_categories = [
-            "게임", "친목", "커뮤니티", "교육",
-            "음악", "기술", "취미", "기타"
+            "게임",
+            "친목",
+            "커뮤니티",
+            "교육",
+            "음악",
+            "기술",
+            "취미",
+            "기타"
         ]
 
         if category not in allowed_categories:
@@ -249,7 +278,10 @@ def register():
             )
 
         allowed_languages = [
-            "한국어", "영어", "일본어", "기타"
+            "한국어",
+            "영어",
+            "일본어",
+            "기타"
         ]
 
         if language not in allowed_languages:
@@ -418,7 +450,9 @@ def discord_callback():
     saved_state = session.pop("oauth_state", None)
 
     if (
-        not code or not state or not saved_state
+        not code
+        or not state
+        or not saved_state
         or not secrets.compare_digest(state, saved_state)
     ):
         return "인증 정보가 올바르지 않습니다.", 400
@@ -512,6 +546,20 @@ def server_detail(server_id):
         "detail",
         server=server
     )
+
+
+# -------------------------
+# 정적 파일 확인
+# -------------------------
+
+@app.route("/health")
+def health():
+    return {
+        "status": "ok",
+        "app": "DISLINK",
+        "static_folder": app.static_folder,
+        "template_folder": app.template_folder
+    }
 
 
 # -------------------------
